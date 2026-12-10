@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.13-slim
 
 # Correções de segurança do Debian que ainda não chegaram à imagem base,
 # e sem pip/setuptools: o app só usa a biblioteca padrão, então o runtime
