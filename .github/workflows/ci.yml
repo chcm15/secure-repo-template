@@ -62,10 +62,14 @@ jobs:
   secret-scan:
     name: Varredura de segredos
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # a action lista os commits do pull request
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      # Action de terceiro fixada por SHA (tag v2); o Dependabot atualiza o SHA.
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

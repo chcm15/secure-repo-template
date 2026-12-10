@@ -1,7 +1,14 @@
 FROM python:3.12-slim
 
+# Correções de segurança do Debian que ainda não chegaram à imagem base,
+# e sem pip/setuptools: o app só usa a biblioteca padrão, então o runtime
+# não carrega instalador nem as dependências embutidas nele.
 # Usuário sem privilégio, com UID fixo para políticas de runtime.
-RUN useradd --create-home --uid 10001 app
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y pip setuptools wheel \
+    && useradd --create-home --uid 10001 app
 
 WORKDIR /srv
 COPY app ./app

@@ -49,9 +49,9 @@ Para usar como template: "Use this template" no GitHub, depois ligue em Settings
 - **CodeQL com `security-extended` e falha por alerta.** O conjunto padrão deixa de fora consultas úteis, como injeção em log. Em repositório privado sem Advanced Security o upload de SARIF não é aceito, então a análise roda igual, o resultado vira artefato e o job falha se houver alerta. Quando o repositório for público, o upload liga sozinho.
 - **CodeQL também nos workflows.** Actions são código com acesso ao token; a linguagem `actions` pega injeção de expressão e permissões excessivas.
 - **Trivy em três camadas.** Arquivos (dependências, segredos), configuração (Dockerfile) e imagem construída. Na imagem, só falha o que tem correção disponível, para o CI não travar por CVE sem saída.
-- **Versões fixas e atualização explícita.** gitleaks baixado com checksum conferido, imagem do Trivy com versão fixa, Dependabot agrupando atualizações de actions numa única revisão semanal.
+- **Versões fixas e atualização explícita.** Action de terceiro fixada por SHA (a consulta `actions/unpinned-tag` do CodeQL barra tag móvel), gitleaks baixado com checksum conferido, imagem do Trivy com versão fixa, Dependabot agrupando atualizações de actions numa única revisão semanal.
 - **Permissões mínimas por padrão.** Todo workflow começa com `contents: read`; só o job do CodeQL pede `security-events: write`.
-- **Container sem root e com healthcheck.** UID fixo, nada além do código copiado.
+- **Container sem root, com healthcheck e sem instalador.** UID fixo, pacotes do sistema atualizados no build e pip removido, já que o app só usa a biblioteca padrão.
 
 ## Testes e validações
 
@@ -64,7 +64,8 @@ Para usar como template: "Use this template" no GitHub, depois ligue em Settings
 
 ## Limitações e próximos passos
 
-- Actions referenciadas por tag, não por SHA. Próximo passo: fixar por SHA e deixar o Dependabot atualizar.
+- Actions oficiais (`actions/*`, `github/*`) ainda por tag; só a de terceiro está fixada por SHA. Próximo passo: fixar todas.
+- O Dependabot abre pull requests logo no primeiro push; elas precisam de revisão como qualquer mudança, inclusive saltos de versão maior.
 - Proteção de branch e relato privado de vulnerabilidades dependem de configuração manual no GitHub; um script com `gh api` deixaria isso reproduzível.
 - Sem SBOM nem assinatura de imagem. Próximo passo: gerar SBOM com o Trivy e assinar com cosign por OIDC.
 - Os hooks do pre-commit são atualizados à mão com `pre-commit autoupdate`.
