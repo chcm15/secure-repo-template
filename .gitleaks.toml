@@ -1,0 +1,7 @@
+# Regras padrão do gitleaks, mais o que for específico do projeto.
+# Falso positivo pontual: adicione o fingerprint em .gitleaksignore, com o motivo
+# no commit. Evite allowlist por caminho inteiro, que esconde segredos reais.
+title = "secure-repo-template"
+
+[extend]
+useDefault = true

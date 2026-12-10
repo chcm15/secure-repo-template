@@ -1,0 +1,49 @@
+name: trivy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Versão fixa da imagem oficial; atualize de propósito, não por tag móvel.
+  TRIVY_IMAGE: aquasec/trivy:0.58.1
+
+jobs:
+  scan:
+    name: Trivy (arquivos, configuração e imagem)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Arquivos e configuração (vulnerabilidade, segredo, má configuração)
+        run: |
+          docker run --rm -v "$PWD:/src:ro" "$TRIVY_IMAGE" fs \
+            --scanners vuln,secret,misconfig \
+            --severity HIGH,CRITICAL --exit-code 1 --no-progress /src
+
+      - name: Build da imagem
+        run: docker build -t secure-repo-template:ci .
+
+      - name: Imagem (só falhas com correção disponível)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
+            secure-repo-template:ci
+
+      - name: Controle positivo, Dockerfile ruim precisa falhar
+        run: |
+          set -uo pipefail
+          bad="$(mktemp -d)"
+          printf 'FROM ubuntu:latest\nRUN apt-get update\nCMD ["bash"]\n' > "$bad/Dockerfile"
+          docker run --rm -v "$bad:/src:ro" "$TRIVY_IMAGE" config \
+            --severity HIGH,CRITICAL --exit-code 1 --no-progress /src
+          code=$?
+          echo "código do Trivy no Dockerfile ruim: $code (esperado 1)"
+          test "$code" -eq 1

@@ -1,0 +1,54 @@
+name: codeql
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, actions]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          queries: security-extended
+
+      # Repositório privado sem Advanced Security não aceita upload de SARIF.
+      # Nesse caso a análise roda igual e o resultado fica como artefato.
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: /language:${{ matrix.language }}
+          upload: ${{ github.event.repository.visibility == 'public' && 'always' || 'never' }}
+          output: sarif
+
+      - name: Falha se houver alerta
+        run: |
+          set -euo pipefail
+          count=$(jq '[.runs[].results[]] | length' sarif/*.sarif)
+          echo "alertas: $count"
+          jq -r '.runs[].results[] | "\(.ruleId): \(.message.text) (\(.locations[0].physicalLocation.artifactLocation.uri))"' sarif/*.sarif
+          test "$count" -eq 0
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: codeql-${{ matrix.language }}
+          path: sarif/
