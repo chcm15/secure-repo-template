@@ -38,12 +38,16 @@ jobs:
             secure-repo-template:ci
 
       - name: Controle positivo, Dockerfile ruim precisa falhar
+        # Não basta o código de saída: um erro de uso também sai com 1.
+        # O controle exige que a regra de container como root (DS002) apareça.
         run: |
           set -uo pipefail
           bad="$(mktemp -d)"
           printf 'FROM ubuntu:latest\nRUN apt-get update\nCMD ["bash"]\n' > "$bad/Dockerfile"
+          code=0
           docker run --rm -v "$bad:/src:ro" "$TRIVY_IMAGE" config \
-            --severity HIGH,CRITICAL --exit-code 1 --no-progress /src
-          code=$?
-          echo "código do Trivy no Dockerfile ruim: $code (esperado 1)"
+            --severity HIGH,CRITICAL --exit-code 1 --format json --quiet /src > report.json || code=$?
+          ids=$(jq -r '[.Results[]?.Misconfigurations[]?.ID] | unique | join(",")' report.json)
+          echo "código do Trivy: $code (esperado 1); regras acusadas: $ids"
           test "$code" -eq 1
+          grep -q "DS002" <<< "$ids"
